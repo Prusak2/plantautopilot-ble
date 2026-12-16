@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlantAutopilot – test Bluetooth</title>
+<meta name="claude:search" content="Strona do testu połączenia Bluetooth z płytką PlantAutopilot. Łączysz się z płytką w Chrome na telefonie i przyciskami zmieniasz kolor diody. Duże kolorowe przyciski i pasek stanu połączenia.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7f2,#0f1a12);--card:light-dark(#fff,#18261b);--ink:light-dark(#13201a,#e6efe7);--mute:light-dark(#5a6b60,#9db0a2);--leaf:#2f7d4a;--line:light-dark(#d7e2d9,#2b3d30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:32px;line-height:1.1;margin:8px 0 4px}
+p{margin:6px 0}
+.mute{color:var(--mute);font-size:15px}
+#lamp{width:150px;height:150px;border-radius:50%;margin:26px auto;background:#3a3f3b;border:6px solid var(--line);transition:background .25s,box-shadow .25s}
+#status{text-align:center;font-weight:600;min-height:1.5em}
+button{font:inherit;font-weight:600;border:0;border-radius:14px;min-height:56px;padding:0 18px;width:100%;cursor:pointer}
+button:focus-visible{outline:3px solid var(--leaf);outline-offset:3px}
+button:disabled{opacity:.4;cursor:default}
+#connect{background:var(--leaf);color:#fff;margin-top:14px}
+#connect.on{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.c1{background:#d63a2f;color:#fff}.c2{background:#2e9b4f;color:#fff}.c3{background:#2f62d6;color:#fff}.c0{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:22px}
+.err{border-color:#d63a2f}
+#log{font:13px/1.45 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:180px;overflow:auto;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){#lamp{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>PlantAutopilot</h1>
+<p class="mute">Test Bluetooth: zmieniasz kolor diody na płytce z telefonu.</p>
+
+<div id="lamp" aria-hidden="true"></div>
+<p id="status">Niepołączone</p>
+
+<button id="connect" type="button">Połącz z płytką</button>
+
+<div class="grid">
+  <button class="c1" data-k="1" type="button" disabled>Czerwony</button>
+  <button class="c2" data-k="2" type="button" disabled>Zielony</button>
+  <button class="c3" data-k="3" type="button" disabled>Niebieski</button>
+  <button class="c0" data-k="0" type="button" disabled>Zgaś</button>
+</div>
+
+<div id="nobt" class="box err" hidden>
+  <p><b>Ta przeglądarka nie obsługuje Bluetooth.</b></p>
+  <p class="mute">Otwórz tę stronę w Chrome na telefonie z Androidem. Włącz Bluetooth i lokalizację w telefonie.</p>
+</div>
+
+<div class="box">
+  <p><b>Jak to działa</b></p>
+  <p class="mute">1. Płytka musi być zasilona (kabel USB). 2. Kliknij „Połącz z płytką” i wybierz z listy <b>PlantAutopilot</b>. 3. Klikaj kolory.</p>
+</div>
+
+<details class="box"><summary>Szczegóły techniczne</summary><div id="log"></div></details>
+</main>
+<script>
+{
+const SVC='21c4d7b3-d43e-4796-911a-b094e9b0e0bd';
+const CMD='7ebe93dc-a171-4424-b36b-bff0b6ac6191';
+const STATE='e12bfd74-03c8-44d5-b339-1aff4a65f23b';
+const COLORS=['#3a3f3b','#ff4a3d','#3ddc6a','#4a7dff'];
+const NAMES=['zgaszona','czerwona','zielona','niebieska'];
+const $=s=>document.querySelector(s);
+const btns=[...document.querySelectorAll('.grid button')];
+let dev=null,cmd=null,busy=false;
+
+const log=m=>{const l=$('#log');l.textContent+=new Date().toLocaleTimeString()+'  '+m+'\n';l.scrollTop=l.scrollHeight};
+const setStatus=t=>$('#status').textContent=t;
+const show=k=>{const c=COLORS[k]||COLORS[0];$('#lamp').style.background=c;$('#lamp').style.boxShadow=k?`0 0 50px ${c}`:'none';setStatus('Połączone – dioda '+(NAMES[k]||'?'))};
+const enable=on=>{btns.forEach(b=>b.disabled=!on);const c=$('#connect');c.textContent=on?'Rozłącz':'Połącz z płytką';c.classList.toggle('on',on)};
+
+const fp=document.featurePolicy||document.permissionsPolicy;
+let inFrame=true;try{inFrame=window.top!==window}catch(e){}
+const blocked=!!navigator.bluetooth&&inFrame&&fp&&fp.allowsFeature&&!fp.allowsFeature('bluetooth');
+if(!navigator.bluetooth||blocked){$('#nobt').hidden=false;$('#connect').disabled=true;
+  if(blocked)$('#nobt').innerHTML='<p><b>Tutaj Bluetooth jest zablokowany.</b></p><p class="mute">Ta kopia strony działa w ramce, która nie pozwala na Bluetooth. Użyj linku do strony na GitHub Pages.</p>';
+  log(blocked?'polityka strony blokuje bluetooth':'navigator.bluetooth niedostępne')}
+
+function lost(){enable(false);cmd=null;$('#lamp').style.background=COLORS[0];$('#lamp').style.boxShadow='none';setStatus('Rozłączone');log('rozłączono')}
+
+async function connect(){
+  try{
+    setStatus('Szukam płytki…');
+    dev=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]},{namePrefix:'PlantAuto'}],optionalServices:[SVC]});
+    dev.addEventListener('gattserverdisconnected',lost);
+    setStatus('Łączę z '+(dev.name||'płytką')+'…');log('wybrano: '+dev.name);
+    const srv=await dev.gatt.connect();
+    const s=await srv.getPrimaryService(SVC);
+    cmd=await s.getCharacteristic(CMD);
+    const st=await s.getCharacteristic(STATE);
+    try{await st.startNotifications();st.addEventListener('characteristicvaluechanged',e=>{const k=e.target.value.getUint8(0);log('płytka: kolor '+k);show(k)})}catch(e){log('powiadomienia: '+e.message)}
+    const v=await st.readValue();
+    enable(true);show(v.getUint8(0));log('połączono');
+  }catch(e){
+    log('błąd: '+e.name+' '+e.message);
+    setStatus(e.name==='NotFoundError'?'Nie wybrano płytki':'Nie udało się połączyć. Spróbuj jeszcze raz.');
+    if(dev&&dev.gatt.connected)dev.gatt.disconnect();
+  }
+}
+
+async function send(k){
+  if(!cmd||busy)return;busy=true;
+  try{await cmd.writeValueWithResponse(new Uint8Array([k]));log('wysłano: '+k)}
+  catch(e){log('błąd zapisu: '+e.message);setStatus('Nie udało się wysłać. Sprawdź połączenie.')}
+  busy=false;
+}
+
+$('#connect').addEventListener('click',()=>{if(dev&&dev.gatt.connected){dev.gatt.disconnect()}else connect()});
+btns.forEach(b=>b.addEventListener('click',()=>send(+b.dataset.k)));
+}
+</script>
+</body>
+</html>
